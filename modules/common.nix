@@ -149,19 +149,7 @@ in
   };
   users.groups.nm-openconnect = {};
   users.groups.netdev = {};
-  security.sudo.extraRules = [{
-    users = [ "robert" ];
-    commands = [
-      {
-        command = "/run/current-system/sw/bin/systemctl suspend";
-        options = [ "NOPASSWD" ];
-      }
-      {
-        command = "/run/current-system/sw/bin/systemctl hibernate";
-        options = [ "NOPASSWD" ];
-      }
-    ];
-  }];
+  security.sudo.wheelNeedsPassword = false;
 
   # OVMF files for libvirt
   environment.etc."ovmf/edk2-x86_64-secure-code.fd".source =
