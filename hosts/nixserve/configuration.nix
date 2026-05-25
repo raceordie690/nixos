@@ -115,6 +115,39 @@
     options = [ "pagesize=1G" ];
   };
 
+  # ============================================================================
+  # Samba — share /flash and Windows disk over SMB for local network access
+  # ============================================================================
+  services.samba = {
+    enable = true;
+    openFirewall = true;
+    settings = {
+      global = {
+        workgroup = "WORKGROUP";
+        "server string" = "nixserve";
+        security = "user";
+        "map to guest" = "bad user";
+        "guest account" = "nobody";
+      };
+      flash = {
+        path = "/flash";
+        browseable = "yes";
+        writable = "yes";
+        "guest ok" = "yes";
+        "force user" = "robert";
+        comment = "Flash ZFS dataset";
+      };
+      windisk = {
+        path = "/mnt/windisk";
+        browseable = "yes";
+        writable = "no";
+        "guest ok" = "yes";
+        "force user" = "root";
+        comment = "Windows VM disk (read-only)";
+      };
+    };
+  };
+
   # List packages installed in system profile.
   # You can use https://search.nixos.org/ to find more packages (and options).
   # GPU-related tools are now managed by the amdgpu.nix module.
