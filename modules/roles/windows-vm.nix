@@ -120,18 +120,14 @@
         <vcpu placement='static'>16</vcpu>
         <os firmware='efi'>
           <type arch='x86_64' machine='pc-q35-9.1'>hvm</type>
-          <firmware>
-            <feature enabled='yes' name='secure-boot'/>
-          </firmware>
-          <loader readonly='yes' secure='yes' type='pflash'>/etc/ovmf/edk2-x86_64-secure-code.fd</loader>
+          <loader readonly='yes' type='pflash'>/etc/ovmf/edk2-x86_64-code.fd</loader>
           <nvram template='/etc/ovmf/edk2-i386-vars.fd'>/var/lib/libvirt/qemu/nvram/windows_VARS.fd</nvram>
           <bootmenu enable='yes' timeout='3000'/>
         </os>
         <features>
           <acpi/>
           <apic/>
-          <smm state='on'/>
-          <ioapic driver='kvm'/>
+<ioapic driver='kvm'/>
           <kvm>
             <hidden state='on'/>
           </kvm>
