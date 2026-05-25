@@ -116,7 +116,6 @@
           <hugepages>
             <page size='1' unit='GiB'/>
           </hugepages>
-          <access mode='shared'/>
         </memoryBacking>
         <vcpu placement='static'>16</vcpu>
         <os firmware='efi'>
@@ -177,12 +176,6 @@
           <!-- Each root port creates a new PCIe bus                        -->
           <!-- ============================================================ -->
           
-          <!-- Root port 1: GPU (creates bus 0x01) -->
-          <controller type='pci' index='1' model='pcie-root-port'>
-            <model name='pcie-root-port'/>
-            <target chassis='1' port='0x10'/>
-            <address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x0'/>
-          </controller>
           <!-- Root port 2: virtio-blk disk (creates bus 0x02) -->
           <controller type='pci' index='2' model='pcie-root-port'>
             <model name='pcie-root-port'/>
@@ -249,30 +242,13 @@
             <backend type='emulator' version='2.0'/>
           </tpm>
           
-          <!-- GPU PASSTHROUGH: AMD Radeon AI PRO R9700 via VFIO -->
-          <hostdev mode='subsystem' type='pci' managed='yes'>
-            <source>
-              <address domain='0x0000' bus='0x23' slot='0x00' function='0x0'/>
-            </source>
-            <address type='pci' domain='0x0000' bus='0x01' slot='0x00' function='0x0' multifunction='on'/>
-            <rom bar='on'/>
-          </hostdev>
-          <hostdev mode='subsystem' type='pci' managed='yes'>
-            <source>
-              <address domain='0x0000' bus='0x23' slot='0x00' function='0x1'/>
-            </source>
-            <address type='pci' domain='0x0000' bus='0x01' slot='0x00' function='0x1'/>
-            <rom bar='on'/>
-          </hostdev>
-
-          <!-- USB CONTROLLER PASSTHROUGH: Native USB for keyboard/mouse   -->
-          <!-- PCI address: 0000:25:00.3 (IOMMU Group 62, isolated)        -->
-          <hostdev mode='subsystem' type='pci' managed='yes'>
-            <source>
-              <address domain='0x0000' bus='0x25' slot='0x00' function='0x3'/>
-            </source>
-            <address type='pci' domain='0x0000' bus='0x04' slot='0x00' function='0x0'/>
-          </hostdev>
+          <!-- Remote desktop display via SPICE -->
+          <graphics type='spice' port='5910' listen='127.0.0.1' autoport='no'>
+            <listen type='address' address='127.0.0.1'/>
+          </graphics>
+          <video>
+            <model type='vga' vram='16384' heads='1'/>
+          </video>
 
           <memballoon model='none'/>
         </devices>
