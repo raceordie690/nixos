@@ -88,6 +88,20 @@ in
   # Scoped to PCI (built-in) outputs only — USB nodes (alsa_output.usb-*)
   # have their own negotiated rates and period sizes; forcing 96 kHz or a
   # fixed period-size onto them causes device activation failures.
+  # Force ACP mode for USB audio devices so WirePlumber creates normal
+  # Sink/Source nodes instead of pro-audio filter nodes. Without this,
+  # USB audio devices appear in Filters and are skipped by session routing.
+  services.pipewire.wireplumber.extraConfig.usb-audio-acp = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [{ "device.bus" = "usb"; }];
+        actions.update-props = {
+          "api.alsa.use-acp" = true;
+        };
+      }
+    ];
+  };
+
   services.pipewire.wireplumber.extraConfig.alsa-lowlatency = {
     "monitor.alsa.rules" = [
       {
