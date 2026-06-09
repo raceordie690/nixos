@@ -22,7 +22,7 @@
   ];
 
   # ============================================================================
-  # Network Bridge for VM (br0 bridges enp69s0 to LAN)
+  # Network Bridge for VM (br0 bridges enp191s0 to LAN)
   # ============================================================================
   networking.bridges.br0.interfaces = [ "enp191s0" ];
   networking.interfaces.br0.useDHCP = true;
