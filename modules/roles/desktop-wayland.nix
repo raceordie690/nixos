@@ -94,9 +94,11 @@ in
   services.pipewire.wireplumber.extraConfig.usb-audio-fix = {
     "monitor.alsa.rules" = [
       {
-        matches = [{ "node.name" = "~alsa_output.usb-.*"; }];
+        matches = [{ "device.bus" = "usb"; }];
         actions.update-props = {
           "audio.position" = "FL,FR";
+          "api.alsa.use-acp" = true;
+          "device.profile" = "output:analog-stereo+input:analog-stereo";
         };
       }
     ];
