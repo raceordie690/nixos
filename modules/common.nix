@@ -29,8 +29,12 @@ in
 
   hardware.enableRedistributableFirmware = true;
   hardware.cpu.amd.updateMicrocode = true;
-  # Podman is optional unless you'll run containers, but many AI UIs assume it.
-  virtualisation.podman.enable = true;
+  # Podman is the container runtime (replaces docker). dockerCompat installs a
+  # `docker` -> `podman` alias for muscle-memory compatibility.
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+  };
   boot.loader.systemd-boot.configurationLimit = 10;
 
   nix.gc = {
@@ -183,6 +187,7 @@ in
     curl
     parallel
     imagemagick
+    sops
     python312
 
     # Networking diagnostics (useful on all hosts including servers)

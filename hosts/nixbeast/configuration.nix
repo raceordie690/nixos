@@ -46,24 +46,19 @@
 
   };
 
-  # Enable Docker daemon
-  virtualisation.docker.enable = true;
+  # Podman is enabled globally in modules/common.nix (replaces docker).
 
-  # Ensure the 'docker' group exists (usually created automatically by the module,
-  # but this is explicit and works even if you don't rely on the module)
-  users.groups.docker = { };
-
-  # Your user must be in the 'docker' group
+  # Pin UIDs/GIDs so container mounts (rocker/rstudio) can map them statically.
   users.users.robert = {
-    extraGroups = [ "docker" ];
+    uid = 1000;
   };
 
   users.users.craig = {
     isNormalUser = true;
+    uid = 1001;
     home = "/home/craig";
     createHome = true;
     shell = pkgs.bash;
-    extraGroups = [ "docker" ];
   };
 
   # Use the standard Zen kernel for this host.
