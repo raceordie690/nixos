@@ -1,22 +1,21 @@
 # Edit this configuration file to define what should be installed on
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
-{ config, lib, pkgs, unstablePkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
 
 
   imports = [
-    # common.nix and headless-rocm.nix are already included via flake.nix
+    # common.nix is already included via flake.nix
     (../../modules/amdgpu.nix)
     ../../modules/roles/windows-vm.nix
   ];
 
-  # Optimizations for Zen 2 (Threadripper 3000) and AI/LLM usage
+  # Optimizations for Zen 2 (Threadripper 3000)
   boot.kernelParams = [
     "iommu=pt"
     "transparent_hugepage=always"
-    "ttm.pages_limit=33554432"
     "amd_pstate=passive"
     # 1GB hugepages for virtiofs + VFIO GPU passthrough
     # 64 pages = 64GB (matches Windows VM RAM allocation)
@@ -153,8 +152,7 @@
     ]; # Add other nixserve-specific packages here
 
   # Merge udev rules from multiple modules.
-  # The rules from headless-rocm.nix are included here, along with a new one
-  # to enable Wake-on-LAN for ethernet devices.
+  # A rule to enable Wake-on-LAN for ethernet devices is included here.
   services.udev.extraRules = lib.mkMerge [
     (lib.mkBefore ''ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", RUN+="${pkgs.ethtool}/bin/ethtool -s %k wol g"'')
   ];
