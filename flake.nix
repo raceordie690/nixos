@@ -22,19 +22,6 @@
         # linking on stable (unstable ROCm's LLVM needs newer glibc symbols).
       };
 
-      # Hardware-specific firmware overlay
-      firmware-overlay = final: prev: {
-        linux-firmware = prev.linux-firmware.overrideAttrs (old: {
-          preInstall = (old.preInstall or "") + ''
-             cp ${final.fetchurl {
-               url = "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/amdgpu/gc_11_5_1_mes_2.bin?id=c092c7487eb7c3d58697f490ff605bc38f4cc947";
-               sha256 = "02isjq7ijbi15cgssakx1sp3pym587c365i2zi1pcyyq30n861wf";
-               name = "gc_11_5_1_mes_2.bin";
-             }} amdgpu/gc_11_5_1_mes_2.bin
-          '';
-        });
-      };
-
       # Standard host builder helper
       mkHost = { hostname, system ? "x86_64-linux", modules ? [ ], extraOverlays ? [ ], withHomeManager ? false }:
         nixpkgs.lib.nixosSystem {
@@ -91,7 +78,9 @@
         nixbeast = mkHost {
           hostname = "nixbeast";
           withHomeManager = false;
-          extraOverlays = [ firmware-overlay ];
+          # Strix Halo MES firmware (gc_11_5_1_mes_2.bin) previously used a pinned
+          # copy from kernel.org commit c092c748; firmware reverted upstream 2025-12-01
+          # and has since been re-fixed (2026-08/09/10). Pin removed 2026-11.
           modules = [
             sops-nix.nixosModules.sops
             ./modules/sops-config.nix
