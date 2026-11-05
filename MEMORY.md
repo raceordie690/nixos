@@ -14,3 +14,13 @@ invocation. Adding `--restart=unless-stopped` (or any restart policy) via
 `extraOptions` makes podman refuse to start with: "the --rm option conflicts
 with --restart". systemd's own `Restart=` directive on the generated unit
 already handles restarts — just omit the flag.
+
+## 2026-10-07 [nix][upgrade] 25.11→26.05 release hop fixups
+nixos-25.11 is EOL/frozen (June 30, 2026) — `nix flake update` "succeeds" but
+nixpkgs never moves; that stale-looking rev is the branch head, not a broken
+lock. On 26.05: systemd stage-1 initrd rejects `boot.initrd.preLVMCommands`
+(nixbeast pinned `initrd.systemd.enable = false` in hardware-configuration.nix);
+`neofetch` removed (→ fastfetch); `python312` doc output fails sphinx build and
+blocks system-path (→ python3/3.13); forcing unstable `rocmPackages` onto stable
+breaks llama-cpp HIP linking (unstable LLVM needs glibc 2.44) — overlay removed
+from flake.nix, stable ROCm now used.

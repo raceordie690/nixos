@@ -20,6 +20,12 @@
     # Set the primary ESP mount point, which is required as it's not the default.
     loader.efi.efiSysMountPoint = "/efi";
 
+    # Stay on the classic (script-based) initrd for now: 26.05 defaults to
+    # systemd stage 1, which rejects `preLVMCommands` below.
+    # TODO: convert the waits below to boot.initrd.systemd.services, then
+    # remove this line.
+    initrd.systemd.enable = false;
+
     # This is the legacy way to ensure multi-device Btrfs arrays are
     # assembled in the initrd. It explicitly waits for both devices to appear.
     # This is more compatible with older NixOS installers.

@@ -2,7 +2,7 @@
   description = "My NixOS configuration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     home-manager.url = "github:nix-community/home-manager";
@@ -18,8 +18,8 @@
           system = prev.stdenv.hostPlatform.system;
           config.allowUnfree = true;
         };
-        # Ensure ROCm is always fresh from unstable
-        rocmPackages = final.unstablePkgs.rocmPackages;
+        # ROCm now comes from stable nixpkgs: forcing it from unstable broke
+        # linking on stable (unstable ROCm's LLVM needs newer glibc symbols).
       };
 
       # Hardware-specific firmware overlay

@@ -167,7 +167,7 @@ in
     toolbox # Tool for containerized command line environments on Linux
     neovim
     vim
-    neofetch
+    fastfetch # replaced neofetch (removed in 26.05, unmaintained upstream)
     btop
     stow
     libva-utils  # For checking hardware acceleration status with `vainfo`
@@ -188,7 +188,7 @@ in
     parallel
     imagemagick
     sops
-    python312
+    python3 # moved from python312; 3.13.15 in 26.05 (3.12 doc build is broken there)
 
     # Networking diagnostics (useful on all hosts including servers)
     iw                # Modern wireless configuration tool
