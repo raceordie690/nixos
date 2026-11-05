@@ -157,6 +157,11 @@
     (lib.mkBefore ''ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", RUN+="${pkgs.ethtool}/bin/ethtool -s %k wol g"'')
   ];
 
+  # Remote-access relay on the tailnet: always-on box that can Wake-on-LAN
+  # nixbeast/nixboss when shut down (wakeup command, homemanager/wakeup.nix).
+  # One-time auth after rebuild: sudo tailscale up
+  services.tailscale.enable = true;
+
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.
   #

@@ -28,6 +28,16 @@
   networking.interfaces.br0.useDHCP = true;
   networking.interfaces.enp191s0.useDHCP = false;
 
+  # Remote access: SSH over the Tailscale mesh only (nothing exposed to the
+  # internet). One-time auth after rebuild: sudo tailscale up
+  services.tailscale.enable = true;
+
+  # Re-arm Wake-on-LAN on every boot so a shutdown machine can be woken by
+  # `wakeup on nixbeast` from nixserve. Mirrors nixserve's udev rule.
+  services.udev.extraRules = lib.mkMerge [
+    (lib.mkBefore ''ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", RUN+="${pkgs.ethtool}/bin/ethtool -s %k wol g"'')
+  ];
+
   # Prevent "ucsi_acpi USBC000:00: unknown error 256" log spam
   boot.blacklistedKernelModules = [ "ucsi_acpi" ];
 
