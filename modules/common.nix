@@ -126,8 +126,10 @@ in
   # SSH and locate
   services.openssh = {
     enable = true;
-    settings.PasswordAuthentication = true;
-    settings.KbdInteractiveAuthentication = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
     openFirewall = true;
   };
   services.locate = {
