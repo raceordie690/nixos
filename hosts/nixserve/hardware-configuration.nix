@@ -15,7 +15,7 @@
     kernelModules = [ "amdgpu" "kvm-amd"  "nvme"];
     extraModulePackages = [  ];
     supportedFilesystems = [ "zfs" ];
-    zfs.forceImportRoot = true;
+    # Leave forceImportRoot false post-migration to prevent pool corruption.
     zfs.extraPools = [ "fpool" ];  # Manjaro-origin pool; hostid updated via zpool import -f
     # Tell initrd how to mount the root dataset
     #loader.systemd-boot.extraInstallCommands = ''

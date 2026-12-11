@@ -9,8 +9,5 @@
     # This makes the configuration portable across machines, as each machine
     # is simply required to have its key at this standard location.
     age.keyFile = "/etc/sops/age/key.txt";
-
-    # This was in your original config, keeping it for consistency.
-    validateSopsFiles = false;
   };
 }

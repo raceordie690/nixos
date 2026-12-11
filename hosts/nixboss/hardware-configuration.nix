@@ -20,7 +20,6 @@
   };
 
   networking = {
-    hostName = "nixboss";
     interfaces.enp2s0.wakeOnLan.enable = true;
   };
 
@@ -32,6 +31,7 @@
   fileSystems."/boot" =
     { device = "/dev/disk/by-uuid/6DC9-B7FD";
       fsType = "vfat";
+      options = [ "fmask=0077" "dmask=0077" ];
     };
 
   fileSystems."/home" =

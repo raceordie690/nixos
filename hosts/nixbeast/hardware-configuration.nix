@@ -10,29 +10,15 @@
 
 
   boot = {
-    # Btrfs on LVM or other block devices requires the "btrfs" filesystem
-    # to be supported in the initrd.
+    # Btrfs on multi-device arrays requires the "btrfs" filesystem in the initrd.
+    # Systemd stage-1 uses udev's 64-btrfs.rules (btrfs ready) to wait for all devices.
     initrd.supportedFilesystems = [ "btrfs" ];
-    initrd.availableKernelModules = [ "xhci_pci" "thunderbolt" "usbhid" "usb_storage" "sd_mod" ];
+    initrd.availableKernelModules = [ "nvme" "xhci_pci" "thunderbolt" "usbhid" "usb_storage" "sd_mod" ];
     initrd.kernelModules = [ ];
     kernelModules = [ "amdgpu" "nvme" "kvm-amd" "btrfs"];
     extraModulePackages = [  ];
     # Set the primary ESP mount point, which is required as it's not the default.
     loader.efi.efiSysMountPoint = "/efi";
-
-    # Stay on the classic (script-based) initrd for now: 26.05 defaults to
-    # systemd stage 1, which rejects `preLVMCommands` below.
-    # TODO: convert the waits below to boot.initrd.systemd.services, then
-    # remove this line.
-    initrd.systemd.enable = false;
-
-    # This is the legacy way to ensure multi-device Btrfs arrays are
-    # assembled in the initrd. It explicitly waits for both devices to appear.
-    # This is more compatible with older NixOS installers.
-    initrd.preLVMCommands = ''
-      wait-for-file /dev/disk/by-partuuid/30be395c-ef39-43d9-bc97-122e53f29dcc
-      wait-for-file /dev/disk/by-partuuid/35567007-09f3-492d-860b-dcc61b974bc8
-    '';
   };
 
   networking = {
@@ -64,13 +50,14 @@
 
 
 
-    "/data" = { device = "/dev/disk/by-uuid/f0916b95-2b4c-41d2-90e3-6e4c8d398f9d"; fsType = "btrfs"; options = [ "subvol=@data" "nodatacow" "ssd" "space_cache=v2" "noatime" ]; };
+    # Btrfs nodatacow is a filesystem-wide mount flag ignored per-subvolume;
+    # set per-directory via `chattr +C /vm` (or /data) if needed.
+    "/data" = { device = "/dev/disk/by-uuid/f0916b95-2b4c-41d2-90e3-6e4c8d398f9d"; fsType = "btrfs"; options = [ "subvol=@data" "ssd" "space_cache=v2" "noatime" ]; };
 
     "/vm" = {
       device = "/dev/disk/by-uuid/f0916b95-2b4c-41d2-90e3-6e4c8d398f9d";
       fsType = "btrfs";
-      # 'nodatacow' is critical for VM disk image performance.
-      options = [ "subvol=@vm" "nodatacow" "ssd" "space_cache=v2" "noatime" ];
+      options = [ "subvol=@vm" "ssd" "space_cache=v2" "noatime" ];
     };
 
     "/efi" = {

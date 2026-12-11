@@ -15,7 +15,8 @@ let
   containerFor = { username, port, passwordSecret, ... }: {
     name = "rstudio-server-${username}";
     value = {
-      image = "docker.io/rocker/rstudio:latest";
+      # Pin tag to match existing user R libraries under ~/R/x86_64-pc-linux-gnu-library/
+      image = "docker.io/rocker/rstudio:4.6.1";
       autoStart = true;
 
       # Map the container's rstudio user to the host user so files written
@@ -46,4 +47,16 @@ in
     name = passwordSecret;
     value = {};
   }) rstudioUsers);
+
+  # Block rootful Podman netavark DNAT from exposing RStudio ports on LAN or
+  # public IPv6 interfaces; allow loopback and Tailscale mesh traffic only.
+  networking.nftables.tables.rstudio-guard = {
+    family = "inet";
+    content = ''
+      chain prerouting {
+        type filter hook prerouting priority -150; policy accept;
+        iifname != { "lo", "tailscale0" } tcp dport { ${lib.concatMapStringsSep ", " (u: toString u.port) rstudioUsers} } drop
+      }
+    '';
+  };
 }

@@ -24,3 +24,12 @@ lock. On 26.05: systemd stage-1 initrd rejects `boot.initrd.preLVMCommands`
 blocks system-path (→ python3/3.13); forcing unstable `rocmPackages` onto stable
 breaks llama-cpp HIP linking (unstable LLVM needs glibc 2.44) — overlay removed
 from flake.nix, stable ROCm now used.
+
+## 2026-12-10 [nix][upgrade][security] 26.05→26.11 release hop, hardening & cleanup
+- Upgraded `nixpkgs` flake input to `nixos-26.11` ("Zokor"), removed unused `home-manager` input, added `follows = "nixpkgs"` on `nixos-hardware` and `sops-nix`.
+- Migrated `nixbeast` to systemd stage-1 initrd (scripted initrd removed in 26.11); removed `initrd.systemd.enable = false`, `preLVMCommands`, and unused `zfs-common.nix`; added `nvme` to `initrd.availableKernelModules` and enabled monthly `services.btrfs.autoScrub`.
+- Podman 6 migrates BoltDB→SQLite on reboot and drops iptables for nftables: enabled `networking.nftables.enable = true` and `networking.firewall.enable = true` (trusting `tailscale0`, LAN-only SSH, and `networking.nftables.tables.rstudio-guard` at prerouting priority -150 so rootful netavark DNAT cannot expose RStudio ports on LAN/public IPv6).
+- Removed broken `VK_ICD_FILENAMES` (`amd_icd64.json` was removed with AMDVLK) so RADV auto-discovers cleanly.
+- Migrated `services.resolved.fallbackDns` to `services.resolved.settings.Resolve` with LLMNR/mDNS disabled (Avahi owns mDNS) and opportunistic DoT.
+- Locked down `nixserve` Samba to SMB3 + required encryption + authenticated user `robert` (`sudo smbpasswd -a robert` required on `nixserve` after rebuild).
+- `tuigreet` must invoke a wrapper calling `${config.programs.hyprland.package}/bin/start-hyprland --path ${config.programs.hyprland.package}/bin/Hyprland` rather than bare `hyprland` — otherwise standalone Home Manager's `~/.nix-profile/bin/hyprland` shadows `/run/current-system/sw/bin/hyprland` and crashes on GBM/glibc mismatch after NixOS upgrades. Keep `programs.hyprland` on stable `nixpkgs` so its glibc/Mesa matches `/run/opengl-driver`.

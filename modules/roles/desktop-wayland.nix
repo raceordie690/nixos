@@ -11,23 +11,56 @@ let
       cp -r $src/* $out/share/
     '';
   };
+
+  # Launch the system Hyprland explicitly so stale ~/.nix-profile/bin/hyprland
+  # binaries (from standalone Home Manager) cannot shadow the system compositor.
+  hyprland-session = pkgs.writeShellScript "hyprland-session" ''
+    exec ${config.programs.hyprland.package}/bin/start-hyprland --path ${config.programs.hyprland.package}/bin/Hyprland
+  '';
 in
 {
-  # This override ensures that any part of your system asking for the
-  # `xdg-desktop-portal-hyprland` package gets the version from `unstablePkgs`. In a
-  # flake-based system, we use an overlay instead of `packageOverrides`.
-  # The `programs.hyprland` module from your stable channel will now automatically
-  # include the correct (unstable) portal, aligning it with your unstable Hyprland package.
-  nixpkgs.overlays = [
-    (final: prev: {
-      xdg-desktop-portal-hyprland = unstablePkgs.xdg-desktop-portal-hyprland;
-    })
-  ];
-
   # ============================================================================
   # Boot
   # ============================================================================
   boot.plymouth.enable = true;
+
+  # ============================================================================
+  # Desktop Hardware / Devices / User Groups (moved out of common.nix)
+  # ============================================================================
+  hardware.uinput.enable = true;
+  hardware.i2c.enable = true; # Enable ddcutil to control monitor settings
+  boot.kernelModules = [ "i2c-dev" ];
+
+  services.udev.extraRules = ''
+    KERNEL=="hidraw*", ATTRS{idVendor}=="fffe", ATTRS{idProduct}=="0009", TAG+="uaccess"
+    KERNEL=="uinput", MODE="0660", GROUP="uinput"
+    KERNEL=="i2c-[0-9]*", GROUP="i2c", MODE="0660"
+  '';
+
+  users.users.robert.extraGroups = [ "input" "uinput" "i2c" "scanner" "lp" ];
+
+  programs.virt-manager.enable = true;
+
+  # ============================================================================
+  # Fonts
+  # ============================================================================
+  fonts = {
+    fontconfig.enable = true;
+    fontDir.enable = true;
+    packages = with pkgs; [
+      monoid
+      victor-mono
+      cascadia-code
+      font-awesome
+      google-fonts
+      dejavu_fonts
+      open-sans
+      nerd-fonts.jetbrains-mono
+      nerd-fonts.symbols-only
+      noto-fonts
+      noto-fonts-color-emoji
+    ];
+  };
 
   # ============================================================================
   # Input
@@ -47,7 +80,7 @@ in
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
+    # Use `pw-jack <app>` if JACK compatibility is needed (avoids global LD_LIBRARY_PATH)
   };
 
   # WirePlumber tuning
@@ -124,15 +157,13 @@ in
     enable = true;
     drivers = [ pkgs.epson-escpr ];
     browsing = true;
-    defaultShared = true;
+    defaultShared = false;
   };
 
   hardware.sane = {
     enable = true;
     extraBackends = [ pkgs.epkowa ];
   };
-
-  services.saned.enable = true;
 
   environment.etc."sane.d/net.conf".text = ''
     172.19.168.30
@@ -162,9 +193,8 @@ in
     enable = true;
     settings = {
       default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --cmd hyprland";
+        command = "${pkgs.tuigreet}/bin/tuigreet --cmd ${hyprland-session}";
         user = "greeter";
-        vt = 1;
       };
     };
   };
@@ -185,14 +215,12 @@ in
 
   programs.hyprland = {
     enable = true;
-    package = unstablePkgs.hyprland;
     xwayland.enable = true;
   };
 
   xdg.portal = {
     enable = true;
     extraPortals = [
-      unstablePkgs.xdg-desktop-portal-hyprland
       pkgs.xdg-desktop-portal-gtk
     ];
   };
@@ -202,7 +230,6 @@ in
     QT_AUTO_SCREEN_SCALE_FACTOR = "1.3333";
     QT_SCREEN_SCALE_FACTORS = "1.3333";
     QT_QPA_PLATFORM = "wayland;xcb";
-    GDK_SCALE = "1.3333";
     XDG_SESSION_TYPE = "wayland";
     MOZ_ENABLE_WAYLAND = "1";
     NIXOS_OZONE_WL = "1";
@@ -228,9 +255,6 @@ in
   # ============================================================================
   environment.systemPackages = with pkgs; [
     # Theming / GTK
-    gnome-keyring
-    gtk3
-    gtk4
     adwaita-icon-theme
     qt6Packages.qt6ct
     gtklock
@@ -250,26 +274,16 @@ in
     pavucontrol
     gparted
     fontpreview
-    gcolor3
     wl-color-picker
-    scrot
     ddcutil
     via           # QMK keyboard config
-
-    # WiFi GUI tools
-    iwgtk
-    wpa_supplicant_gui
 
     # Wayland utilities
     unstablePkgs.wlr-randr
     wireplumber   # CLI tool (service is managed by pipewire module)
-    blueman
 
     # Scanner
     epsonscan2
-
-    # Greeter
-    tuigreet
 
     # Custom assets (wallpapers, etc.)
     custom-assets

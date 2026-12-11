@@ -8,29 +8,33 @@
   imports = [
     # amdgpu.nix is already included via flake.nix
     ../../modules/rocm.nix
-    ../../modules/roles/windows-vm.nix
   ];
 
   # Optimizations for Zen 5 (Ryzen AI Max+ 395) and AI/LLM usage
+  # (splash and amd_pstate=active are already provided by plymouth and nixos-hardware)
   boot.kernelParams = [
-    "splash"
     "amd_iommu=off"
     "ttm.pages_limit=33554432"
-    "amd_pstate=active"
     "amd_pstate_prefcore=1"
     "transparent_hugepage=always"
   ];
 
-  # ============================================================================
-  # Network Bridge for VM (br0 bridges enp191s0 to LAN)
-  # ============================================================================
-  networking.bridges.br0.interfaces = [ "enp191s0" ];
-  networking.interfaces.br0.useDHCP = true;
-  networking.interfaces.enp191s0.useDHCP = false;
+  # Remote access: SSH/RStudio over the Tailscale mesh.
+  # One-time auth after rebuild: sudo tailscale up
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+  };
 
-  # Remote access: SSH over the Tailscale mesh only (nothing exposed to the
-  # internet). One-time auth after rebuild: sudo tailscale up
-  services.tailscale.enable = true;
+  # Restrict Avahi to physical interfaces to avoid podman/veth mDNS conflicts
+  services.avahi.settings.server.allow-interfaces = [ "enp191s0" "wlp192s0" ];
+
+  # Periodic scrub for the 2-disk Btrfs RAID1 filesystem
+  services.btrfs.autoScrub = {
+    enable = true;
+    interval = "monthly";
+    fileSystems = [ "/" ];
+  };
 
   # Re-arm Wake-on-LAN on every boot so a shutdown machine can be woken by
   # `wakeup on nixbeast` from nixserve. Mirrors nixserve's udev rule.
@@ -51,7 +55,7 @@
     settings = {
       max-jobs = "auto";
       cores = 0;
-      system-features = [ "gccarch-znver5" "benchmark" "big-parallel" "kvm" "nixos-test" ];
+      system-features = [ "gccarch-znver5" ];
     };
 
   };
@@ -72,8 +76,7 @@
   };
 
   # Use the standard Zen kernel for this host.
-  boot.kernelPackages = pkgs.linuxPackagesFor pkgs.linux_zen;
-  #boot.kernelPackages = pkgs.linuxPackages_zen;
+  boot.kernelPackages = pkgs.linuxPackages_zen;
    # Use the systemd-boot EFI boot loader.
   boot.loader = {
     systemd-boot.enable = true;

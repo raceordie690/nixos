@@ -2,28 +2,18 @@
   description = "My NixOS configuration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixos-hardware.url = "github:NixOS/nixos-hardware";
-    home-manager.url = "github:nix-community/home-manager";
-    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+    nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
     sops-nix.url = "github:Mic92/sops-nix";
+    sops-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixos-hardware, home-manager, sops-nix, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixos-hardware, sops-nix, ... }:
     let
-      # Simple overlay to pull specific packages from unstable
-      unstable-overlay = final: prev: {
-        unstablePkgs = import nixpkgs-unstable {
-          system = prev.stdenv.hostPlatform.system;
-          config.allowUnfree = true;
-        };
-        # ROCm now comes from stable nixpkgs: forcing it from unstable broke
-        # linking on stable (unstable ROCm's LLVM needs newer glibc symbols).
-      };
-
       # Standard host builder helper
-      mkHost = { hostname, system ? "x86_64-linux", modules ? [ ], extraOverlays ? [ ], withHomeManager ? false }:
+      mkHost = { hostname, system ? "x86_64-linux", modules ? [ ], extraOverlays ? [ ] }:
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
@@ -32,18 +22,10 @@
           };
           modules = [
             {
-              nixpkgs.overlays = [ unstable-overlay ] ++ extraOverlays;
+              nixpkgs.overlays = extraOverlays;
               nixpkgs.config.allowUnfree = true;
             }
-          ] ++ modules ++ (if withHomeManager then [
-            home-manager.nixosModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.backupFileExtension = "backup_hm";
-              home-manager.users.robert = import ./home.nix;
-            }
-          ] else []);
+          ] ++ modules;
         };
 
       # Helper for installer ISOs
@@ -58,7 +40,6 @@
       nixosConfigurations = {
         nixboss = mkHost {
           hostname = "nixboss";
-          withHomeManager = false;
           modules = [
             sops-nix.nixosModules.sops
             ./modules/sops-config.nix
@@ -77,7 +58,6 @@
 
         nixbeast = mkHost {
           hostname = "nixbeast";
-          withHomeManager = false;
           # Strix Halo MES firmware (gc_11_5_1_mes_2.bin) previously used a pinned
           # copy from kernel.org commit c092c748; firmware reverted upstream 2025-12-01
           # and has since been re-fixed (2026-08/09/10). Pin removed 2026-11.
@@ -89,7 +69,6 @@
             nixos-hardware.nixosModules.common-gpu-amd
             ./modules/amdgpu.nix
             ./modules/common.nix
-            ./modules/zfs-common.nix
             ./modules/roles/desktop-wayland.nix
             ./modules/roles/rstudio-server.nix # Also enable RStudio on nixbeast
             ./hosts/nixbeast/hardware-configuration.nix
@@ -104,6 +83,8 @@
             ./modules/sops-config.nix
             nixos-hardware.nixosModules.common-cpu-amd
             nixos-hardware.nixosModules.common-cpu-amd-pstate
+            nixos-hardware.nixosModules.common-gpu-amd
+            ./modules/amdgpu.nix
             ./modules/common.nix
             ./modules/zfs-common.nix
             ./modules/roles/rstudio-server.nix # Add the new RStudio system service
@@ -124,11 +105,17 @@
         in
         pkgs.mkShell {
           name = "nixos-config-shell";
-          nativeBuildInputs = [ pkgs.nixos-rebuild pkgs.sops ];
+          nativeBuildInputs = [
+            pkgs.nixos-rebuild
+            pkgs.sops
+            pkgs.nixfmt
+            pkgs.statix
+            pkgs.deadnix
+          ];
           shellHook = ''
             echo "Welcome to the NixOS configuration shell."
             rebuild() {
-              nixos-rebuild "$2" --flake ".#$1" --use-remote-sudo
+              nixos-rebuild "$2" --flake ".#$1" --sudo
             }
           '';
         };

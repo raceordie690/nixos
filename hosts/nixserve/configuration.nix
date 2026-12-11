@@ -7,8 +7,7 @@
 
 
   imports = [
-    # common.nix is already included via flake.nix
-    (../../modules/amdgpu.nix)
+    # common.nix and amdgpu.nix are already included via flake.nix
     ../../modules/roles/windows-vm.nix
   ];
 
@@ -26,7 +25,7 @@
 
   # Restrict Avahi to the real network interface only — Podman (podman*/veth*)
   # and the VM bridge cause hostname conflict probes that rename the host to nixserve-4.local.
-  services.avahi.allowInterfaces = [ "br0" ];
+  services.avahi.settings.server.allow-interfaces = [ "br0" ];
 
   # ============================================================================
   # Network Bridge for VM (br0 bridges the LAN interface to the VM)
@@ -52,7 +51,7 @@
     settings = {
       max-jobs = "auto";
       cores = 0;
-      system-features = [ "gccarch-znver2" "benchmark" "big-parallel" "kvm" "nixos-test" ];
+      system-features = [ "gccarch-znver2" ];
     };
 
   };
@@ -77,8 +76,8 @@
   # Choose which ZFS you want (stable or bleeding-edge)
   #boot.zfs.package = pkgs.zfsUnstable;   # or: pkgs.zfsUnstable
 
-  # Use the standard LTS kernel supported by ZFS in NixOS 25.11.
-  boot.kernelPackages = pkgs.linuxPackages_6_12;
+  # Use the NixOS 26.11 default LTS kernel (ZFS-supported).
+  boot.kernelPackages = pkgs.linuxPackages_6_18;
    # Use the systemd-boot EFI boot loader.
   boot.loader = {
     systemd-boot.enable = true;
@@ -110,33 +109,43 @@
   };
 
   # ============================================================================
-  # Samba — share /flash and Windows disk over SMB for local network access
+  # Samba — share /flash and Windows disk over SMB3 for authenticated LAN/Tailscale access
   # ============================================================================
+  networking.firewall.extraInputRules = ''
+    # Allow SMB3 from local LAN only (Tailscale is trusted via tailscale0)
+    ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } tcp dport 445 accept
+    ip6 saddr { fc00::/7, fe80::/10 } tcp dport 445 accept
+  '';
+
   services.samba = {
     enable = true;
-    openFirewall = true;
+    openFirewall = false; # Opened for LAN (extraInputRules) + tailscale0 (trustedInterfaces)
     settings = {
       global = {
         workgroup = "WORKGROUP";
         "server string" = "nixserve";
         security = "user";
-        "map to guest" = "bad user";
-        "guest account" = "nobody";
+        "server min protocol" = "SMB3";
+        "smb encrypt" = "required";
+        "disable netbios" = "yes";
+        "smb ports" = "445";
+        "hosts allow" = "192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10 127.0.0.1 ::1 fc00::/7 fe80::/10";
+        "hosts deny" = "ALL";
       };
       flash = {
         path = "/flash";
         browseable = "yes";
         writable = "yes";
-        "guest ok" = "yes";
-        "force user" = "robert";
+        "guest ok" = "no";
+        "valid users" = "robert";
         comment = "Flash ZFS dataset";
       };
       windisk = {
         path = "/mnt/windisk";
         browseable = "yes";
         writable = "no";
-        "guest ok" = "yes";
-        "force user" = "root";
+        "guest ok" = "no";
+        "valid users" = "robert";
         comment = "Windows VM disk (read-only)";
       };
     };
@@ -148,7 +157,6 @@
   environment.systemPackages = with pkgs;
     [
       lm_sensors # For monitoring CPU temperatures
-      htop
     ]; # Add other nixserve-specific packages here
 
   # Merge udev rules from multiple modules.
@@ -160,7 +168,10 @@
   # Remote-access relay on the tailnet: always-on box that can Wake-on-LAN
   # nixbeast/nixboss when shut down (wakeup command, homemanager/wakeup.nix).
   # One-time auth after rebuild: sudo tailscale up
-  services.tailscale.enable = true;
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+  };
 
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.

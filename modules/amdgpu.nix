@@ -22,18 +22,10 @@ in
     # Core graphics packages and 32-bit support for gaming (e.g., Steam via Proton).
     hardware.graphics = {
       enable = true;
+      enable32Bit = true;
       extraPackages = with pkgs; [
-        # amdvlk # deprecated in 25.11
-        vulkan-tools
         libva # Video Acceleration API
       ];
-    };
-
-    # Explicitly set the default Vulkan driver to RADV (the default open-source driver).
-    environment.variables = {
-      # Forcing RADV. To use AMDVLK, you would change this to:
-      # "/run/opengl-driver-amdvlk/share/vulkan/icd.d/amd_icd64.json"
-      VK_ICD_FILENAMES = "/run/opengl-driver/share/vulkan/icd.d/amd_icd64.json";
     };
 
     # These settings are for an X11 session. They won't have an effect
@@ -46,7 +38,11 @@ in
       videoDrivers = [ "amdgpu" ];
     };
 
-    environment.systemPackages = with pkgs; [ clinfo ];
+    environment.systemPackages = with pkgs; [
+      clinfo
+      vulkan-tools
+      libva-utils # For checking hardware acceleration status with `vainfo`
+    ];
 
     # The following are commented out but can be useful:
     # `lact` is a useful GUI tool for controlling and monitoring your AMD GPU.

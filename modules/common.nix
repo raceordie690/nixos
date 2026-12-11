@@ -25,8 +25,6 @@ in
   # Use the recommended setting for firmware. This includes most common firmware
   # (including Realtek rtw88) without pulling in everything, which can cause
   # breakages when packages are removed from nixpkgs.
-  hardware.uinput.enable = true;
-
   hardware.enableRedistributableFirmware = true;
   hardware.cpu.amd.updateMicrocode = true;
   # Podman is the container runtime (replaces docker). dockerCompat installs a
@@ -34,8 +32,14 @@ in
   virtualisation.podman = {
     enable = true;
     dockerCompat = true;
+    autoPrune = {
+      enable = true;
+      dates = "weekly";
+    };
   };
   boot.loader.systemd-boot.configurationLimit = 10;
+
+  nix.channel.enable = false;
 
   nix.gc = {
     automatic = true;
@@ -51,7 +55,7 @@ in
     #trusted-users = [ "root" user ];
     allowed-users = [ "@wheel" ];
     sandbox = true;
-    # Increase the download buffer to 64 MiB to handle larger files.
+    # Increase the download buffer to 96 MiB to handle larger files.
     # The value is in bytes. 96 * 1024 * 1024 = 100,663,296
     download-buffer-size = 100663296;
     auto-optimise-store = true;
@@ -62,28 +66,58 @@ in
     DefaultLimitNOFILE = "1048576";
   };
 
-  # Enable ddcutil to control monitor settings
-  hardware.i2c.enable = true;
-  boot.kernelModules = [ "i2c-dev" ];
-
   security.pam.loginLimits = [
     { domain = "*"; type = "-"; item = "nofile"; value = "1048576"; }
   ];
 
+  # Baseline kernel & network stack hardening (checkReversePath is managed by
+  # networking.firewall, which defaults to "loose" in 26.11 for Tailscale)
+  boot.kernel.sysctl = {
+    "kernel.kptr_restrict" = 2;
+    "kernel.dmesg_restrict" = 1;
+    "kernel.unprivileged_bpf_disabled" = 1;
+    "kernel.yama.ptrace_scope" = 1;
+    "fs.protected_hardlinks" = 1;
+    "fs.protected_symlinks" = 1;
+    "fs.suid_dumpable" = 0;
+
+    "net.ipv4.tcp_syncookies" = 1;
+    "net.ipv4.conf.all.accept_redirects" = 0;
+    "net.ipv4.conf.default.accept_redirects" = 0;
+    "net.ipv4.conf.all.secure_redirects" = 0;
+    "net.ipv4.conf.default.secure_redirects" = 0;
+    "net.ipv6.conf.all.accept_redirects" = 0;
+    "net.ipv6.conf.default.accept_redirects" = 0;
+    "net.ipv4.conf.all.send_redirects" = 0;
+    "net.ipv4.conf.default.send_redirects" = 0;
+    "net.ipv4.conf.all.accept_source_route" = 0;
+    "net.ipv4.conf.default.accept_source_route" = 0;
+    "net.ipv6.conf.all.accept_source_route" = 0;
+    "net.ipv6.conf.default.accept_source_route" = 0;
+    "net.ipv4.icmp_echo_ignore_broadcasts" = 1;
+    "net.ipv4.icmp_ignore_bogus_error_responses" = 1;
+    "net.ipv4.tcp_rfc1337" = 1;
+  };
 
   # Locale/time
   time.timeZone = "America/Chicago";
   services.timesyncd.enable = true;
   i18n.defaultLocale = "en_US.UTF-8";
 
-  services.resolved.enable = true;
-  services.resolved.fallbackDns = [ "8.8.8.8" "8.8.4.4" ];
+  services.resolved = {
+    enable = true;
+    settings.Resolve = {
+      FallbackDNS = [ "9.9.9.9#dns.quad9.net" "1.1.1.1#cloudflare-dns.com" ];
+      DNSOverTLS = "opportunistic";
+      LLMNR = "false";
+      MulticastDNS = "false"; # Avahi owns mDNS; avoids port 5353 conflict
+    };
+  };
 
   # Networking with WiFi support
   networking = {
     useDHCP = lib.mkDefault true;
-    # Open necessary TCP ports for remote management or services.
-    firewall.allowedTCPPorts = [ 8089 8088 8087];
+    nftables.enable = true;
     networkmanager = {
       enable = true;
       dns = "systemd-resolved";
@@ -94,10 +128,17 @@ in
       plugins = [ ];
     };
 
-
     search = [ ];
 
-    firewall.enable = false;
+    firewall = {
+      enable = true;
+      trustedInterfaces = [ "tailscale0" ];
+      extraInputRules = ''
+        # Allow SSH from local LAN only (Tailscale is trusted via tailscale0; blocks public IPv6)
+        ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } tcp dport 22 accept
+        ip6 saddr { fc00::/7, fe80::/10 } tcp dport 22 accept
+      '';
+    };
   };
 
   # Enable wireless regulatory domain for WiFi
@@ -105,32 +146,36 @@ in
 
   services.avahi = {
     enable = true;
+    openFirewall = true;
     nssmdns4 = true;
-    ipv4 = true;
-    ipv6 = true;
-    publish = {
-      enable = true;
-      addresses = true;
-      workstation = true;
+    settings = {
+      server = {
+        use-ipv4 = true;
+        use-ipv6 = true;
+      };
+      publish = {
+        disable-publishing = false;
+        publish-addresses = true;
+        publish-workstation = true;
+      };
     };
   };
 
-  # Firmware/udev
+  # Firmware
   services.fwupd.enable = true;
-  services.udev.extraRules = ''
-    KERNEL=="hidraw*", ATTRS{idVendor}=="fffe", ATTRS{idProduct}=="0009", TAG+="uaccess"
-    KERNEL=="uinput", MODE="0660", GROUP="uinput"
-    KERNEL=="i2c-[0-9]*", GROUP="i2c", MODE="0660"
-  '';
 
   # SSH and locate
   services.openssh = {
     enable = true;
+    openFirewall = false; # Opened for LAN (extraInputRules) + tailscale0 (trustedInterfaces)
     settings = {
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+      AllowUsers = [ user ];
+      X11Forwarding = false;
+      MaxAuthTries = 3;
     };
-    openFirewall = true;
   };
   services.locate = {
     enable = true;
@@ -140,20 +185,12 @@ in
   # User
   users.users.${user} = {
     isNormalUser = true;
-    initialPassword = "pwd";
-
-    extraGroups = [ "wheel" "kvm" "libvirtd" "networkmanager" "audio" "video" "render" "netdev" "input" "uinput" "i2c" "scanner" "lp" ];
-    packages = with pkgs; [ ];
+    extraGroups = [ "wheel" "kvm" "libvirtd" "networkmanager" "audio" "video" "render" "netdev" ];
     openssh.authorizedKeys.keys = [
       "ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBAGOvoX3deODoSn/brDTWYmLAgLVpCJC5fuKvWXNj+oVFYt3fA9S3B8ZAs8H867tJhAbRz3FunMYJ+vPG1WqcTk0lgBY2whugExPd6WxhrTb3NVVW2Z+t6W3B5pE0nw6BL0zk+9vimIp3y0d8PBADU/5jeYz+7HodzdEol75EnX1btXeGg== robert@nixboss"
     ];
   };
 
-  users.users.nm-openconnect = {
-    group = "nm-openconnect";
-    isSystemUser = true;
-  };
-  users.groups.nm-openconnect = {};
   users.groups.netdev = {};
   security.sudo.wheelNeedsPassword = false;
 
@@ -172,7 +209,6 @@ in
     fastfetch # replaced neofetch (removed in 26.05, unmaintained upstream)
     btop
     stow
-    libva-utils  # For checking hardware acceleration status with `vainfo`
     swtpm
     htop
     git
@@ -182,7 +218,6 @@ in
     tldr
     trash-cli
     zoxide
-    glibc
     gnumake
     pkg-config
     mbuffer
@@ -194,35 +229,13 @@ in
 
     # Networking diagnostics (useful on all hosts including servers)
     iw                # Modern wireless configuration tool
-    wirelesstools     # iwconfig, iwlist, etc.
     ethtool           # Ethernet configuration
     speedtest-cli     # Network speed testing
     iperf3            # Network performance testing
   ];
 
 
-  # Fonts
-  fonts = {
-    fontconfig.enable = true;
-    fontDir.enable = true;
-    packages = with pkgs; [
-      monoid
-      victor-mono
-      cascadia-code
-      font-awesome
-      google-fonts
-      dejavu_fonts
-      open-sans
-      nerd-fonts.jetbrains-mono
-      nerd-fonts.symbols-only
-      noto-fonts
-      noto-fonts-color-emoji
-    ];
-  };
-
-
   # Virtualization stack (all hosts may run VMs)
-  programs.virt-manager.enable = true;
   virtualisation.libvirtd = {
     enable = true;
     onShutdown = "suspend";

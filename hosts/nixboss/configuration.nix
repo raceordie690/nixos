@@ -6,16 +6,15 @@
     settings = {
       max-jobs = "auto";
       cores = 0;
-      system-features = [ "gccarch-znver4" "benchmark" "big-parallel" "kvm" "nixos-test" ];
+      system-features = [ "gccarch-znver4" ];
     };
 
   };
 
 
+  # (splash and amd_pstate=active are already provided by plymouth and nixos-hardware)
   boot.kernelParams = [
-    "splash"
-    "amd_iommu=off"
-    "amd_pstate=active"
+    "iommu=pt"
     "amd_pstate_prefcore=1"
     "transparent_hugepage=always"
     "ttm.pages_limit=33554432"
@@ -27,8 +26,8 @@
   networking.hostName = "nixboss";
   networking.hostId = "e7a6ede7";
 
-  # Use the standard LTS kernel supported by ZFS in NixOS 25.11.
-  boot.kernelPackages = pkgs.linuxPackages_6_12;
+  # Use the NixOS 26.11 default LTS kernel (ZFS-supported).
+  boot.kernelPackages = pkgs.linuxPackages_6_18;
 
   boot.loader = {
     systemd-boot.enable = true;
