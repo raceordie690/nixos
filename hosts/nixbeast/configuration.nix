@@ -45,6 +45,36 @@
   # Prevent "ucsi_acpi USBC000:00: unknown error 256" log spam
   boot.blacklistedKernelModules = [ "ucsi_acpi" ];
 
+  # Audio / KVM routing (WirePlumber 0.5+):
+  # Prefer the C-Media USB HIFI AUDIO DAC/headset on the KVM hub over DP/HDMI
+  # (40C1U) and dock (Plugable UD-4VPD) audio whenever it reconnects, while
+  # keeping other sinks available at lower priority. Disable per-stream target
+  # pinning so apps (e.g. Chrome) always follow the default sink back after a
+  # KVM switch instead of staying stuck on a fallback sink.
+  services.pipewire.wireplumber.extraConfig."50-kvm-audio" = {
+    "wireplumber.settings" = {
+      "node.stream.restore-target" = false;
+    };
+    "monitor.alsa.rules" = [
+      {
+        matches = [
+          { "node.name" = "~alsa_output\\.usb-C-Media_Electronics_Inc\\._USB_HIFI_AUDIO-.*"; }
+        ];
+        actions.update-props = {
+          "priority.session" = 2500;
+        };
+      }
+      {
+        matches = [
+          { "node.name" = "~alsa_input\\.usb-C-Media_Electronics_Inc\\._USB_HIFI_AUDIO-.*"; }
+        ];
+        actions.update-props = {
+          "priority.session" = 2600;
+        };
+      }
+    ];
+  };
+
   # Enable the base AMD GPU drivers (from amdgpu.nix).
   drivers.amdgpu.enable = true;
   # Enable the ROCm compute stack specifically for this host (from rocm.nix).

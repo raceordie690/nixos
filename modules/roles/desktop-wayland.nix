@@ -92,21 +92,6 @@ in
       "bluez5.roles" = [ "hsp_hs" "hsp_ag" "hfp_hf" "hfp_ag" ];
     };
   };
-  services.pipewire.extraConfig.pipewire-pulse."92-low-latency" = {
-    context.modules = [
-      {
-        name = "libpipewire-module-protocol-pulse";
-        args = {
-          pulse.min.req = "32/48000";
-          pulse.default.req = "32/48000";
-          pulse.max.req = "32/48000";
-        };
-      }
-    ];
-    stream.properties = {
-      resample.quality = 1;
-    };
-  };
 
   # ============================================================================
   # Bluetooth
@@ -116,39 +101,6 @@ in
     powerOnBoot = true;
   };
   services.blueman.enable = true;
-
-  # ALSA tuning via the WirePlumber 0.5+ config API.
-  # Scoped to PCI (built-in) outputs only — USB nodes (alsa_output.usb-*)
-  # have their own negotiated rates and period sizes; forcing 96 kHz or a
-  # fixed period-size onto them causes device activation failures.
-  # Fix USB audio routing: C-Media devices report channels as AUX0/AUX1
-  # instead of FL/FR. PipeWire won't route stereo audio to AUX positions,
-  # so force the channel map to standard Front Left/Right on USB outputs.
-  services.pipewire.wireplumber.extraConfig.usb-audio-fix = {
-    "monitor.alsa.rules" = [
-      {
-        matches = [{ "device.bus" = "usb"; }];
-        actions.update-props = {
-          "audio.position" = "FL,FR";
-          "api.alsa.use-acp" = true;
-          "device.profile" = "output:analog-stereo+input:analog-stereo";
-        };
-      }
-    ];
-  };
-
-  services.pipewire.wireplumber.extraConfig.alsa-lowlatency = {
-    "monitor.alsa.rules" = [
-      {
-        matches = [{ "node.name" = "~alsa_output.pci-.*"; }];
-        actions.update-props = {
-          "audio.format" = "S32LE";
-          "audio.rate" = 96000;
-          "api.alsa.period-size" = 256;
-        };
-      }
-    ];
-  };
 
   # ============================================================================
   # Printing & Scanning (Epson)
