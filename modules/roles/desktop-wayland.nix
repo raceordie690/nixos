@@ -12,11 +12,6 @@ let
     '';
   };
 
-  # Launch the system Hyprland explicitly so stale ~/.nix-profile/bin/hyprland
-  # binaries (from standalone Home Manager) cannot shadow the system compositor.
-  hyprland-session = pkgs.writeShellScript "hyprland-session" ''
-    exec ${config.programs.hyprland.package}/bin/start-hyprland --path ${config.programs.hyprland.package}/bin/Hyprland
-  '';
 in
 {
   # ============================================================================
@@ -139,17 +134,18 @@ in
   security.pam.services.login.enableGnomeKeyring = true;
 
   # ============================================================================
-  # Login / Display manager
+  # Login / Display manager (Noctalia Greeter on greetd — matches lock screen)
   # ============================================================================
-  services.greetd = {
+  # Leave `settings` unset so `/var/lib/noctalia-greeter/greeter.toml` stays
+  # writable for `noctalia msg greeter-sync` (wallpaper, colors, monitors).
+  services.displayManager.noctalia-greeter = {
     enable = true;
-    settings = {
-      default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --cmd ${hyprland-session}";
-        user = "greeter";
-      };
-    };
+    passwordlessSyncUsers = [ "robert" ];
   };
+
+  # rocm.nix locks /dev/dri/renderD* to root:render (0660, no uaccess ACL),
+  # so the greetd greeter user needs video/render access for wlroots EGL/Vulkan.
+  users.users.greeter.extraGroups = [ "video" "render" ];
 
   security.pam.services.greetd.enableGnomeKeyring = true;
 
